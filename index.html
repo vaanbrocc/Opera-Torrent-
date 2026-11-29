@@ -1,1 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iOS WebTorrent Client</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; padding: 20px; background: #121212; color: #fff; }
+    input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: none; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; background: #ff1b2d; color: white; border: none; border-radius: 8px; font-weight: bold; }
+    #log { margin-top: 20px; font-size: 14px; color: #bbb; word-break: break-all; }
+    a.download-btn { display: block; margin-top: 10px; padding: 10px; background: #28a745; color: #fff; text-align: center; text-decoration: none; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h2>Opera iOS Torrent Tool</h2>
+  <input type="text" id="magnetInput" placeholder="Paste magnet:?xt=urn:btih:... link here">
+  <button onclick="startTorrent()">Start Download</button>
+  <div id="log">Ready. Note: Only WebRTC-enabled torrents will connect.</div>
+  <div id="files"></div>
+
+  <script>
+    const client = new WebTorrent();
+    const log = document.getElementById('log');
+    const filesDiv = document.getElementById('files');
+
+    // Auto-fill magnet link if passed via URL hash (for bookmarklet use)
+    if (window.location.hash.startsWith('#magnet:')) {
+      document.getElementById('magnetInput').value = decodeURIComponent(window.location.hash.slice(1));
+      startTorrent();
+    }
+
+    function startTorrent() {
+      const magnetURI = document.getElementById('magnetInput').value.trim();
+      if (!magnetURI) return alert('Please enter a magnet link.');
+
+      log.innerText = 'Connecting to WebRTC peers...';
+      filesDiv.innerHTML = '';
+
+      client.add(magnetURI, function (torrent) {
+        log.innerText = `Downloading: ${torrent.name} | Peers: ${torrent.numPeers}`;
+
+        torrent.on('download', () => {
+          const percent = (torrent.progress * 100).toFixed(1);
+          log.innerText = `Progress: ${percent}% | Speed: ${(torrent.downloadSpeed / 1024).toFixed(1)} KB/s | Peers: ${torrent.numPeers}`;
+        });
+
+        torrent.on('done', () => {
+          log.innerText = 'Download complete! Tap a file below to save to iOS Files:';
+          torrent.files.forEach(file => {
+            file.getBlobURL((err, url) => {
+              if (err) return;
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = file.name;
+              a.className = 'download-btn';
+              a.innerText = `Save ${file.name}`;
+              filesDiv.appendChild(a);
+            });
+          });
+        });
+      });
+    }
+  </script>
+</body>
+</html>
 
